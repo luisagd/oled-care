@@ -81,6 +81,7 @@ private:
     bool hasFullscreenOnOutput() const;
     bool hasWaylandIdleInhibitor() const;
     void syncScanoutGuards();
+    void onWindowGeometryChanged();
 
     void onShiftTimer();
 

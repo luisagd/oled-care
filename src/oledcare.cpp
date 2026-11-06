@@ -497,15 +497,20 @@ void OledCareEffect::trackWindow(EffectWindow *w)
     connect(w, &EffectWindow::windowFullScreenChanged, this, &OledCareEffect::updateState, Qt::UniqueConnection);
     connect(w, &EffectWindow::minimizedChanged, this, &OledCareEffect::updateState, Qt::UniqueConnection);
     connect(w, &EffectWindow::windowDesktopsChanged, this, &OledCareEffect::updateState, Qt::UniqueConnection);
-    connect(w, &EffectWindow::windowFrameGeometryChanged, this, [this]() {
-        if (!m_scanoutGuards.empty() || !currentOffset().isNull()) {
-            syncScanoutGuards();
-        }
-    }, Qt::UniqueConnection);
+    // UniqueConnection only works with member functions, not lambdas.
+    connect(w, &EffectWindow::windowFrameGeometryChanged, this, &OledCareEffect::onWindowGeometryChanged,
+            Qt::UniqueConnection);
     if (w->isFullScreen() || !m_popups.isEmpty()) {
         updateState();
     }
     syncScanoutGuards();
+}
+
+void OledCareEffect::onWindowGeometryChanged()
+{
+    if (!m_scanoutGuards.empty() || !currentOffset().isNull()) {
+        syncScanoutGuards();
+    }
 }
 
 void OledCareEffect::untrackWindow(EffectWindow *w)
