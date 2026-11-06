@@ -1,16 +1,19 @@
 # Maintainer: Luis Aguero
 # Build from a checkout of this repository: cd packaging/arch && makepkg -si
 # Rebuild after every KWin update; KWin refuses plugins built for another version.
-pkgname=oled-care
+pkgname=kwin-effect-oled-care
 _root="$(realpath "${startdir:-$PWD}/../..")"
 pkgver=0.1.0
-pkgrel=2
+pkgrel=1
 pkgdesc="OLED burn-in protection for KDE Plasma 6 on Wayland (KWin effect: pixel shift, panel dimming, idle black screen)"
 arch=('x86_64' 'aarch64')
 url="https://github.com/luisagd/oled-care"
 license=('MIT')
 depends=('kwin' 'kconfig' 'kcoreaddons' 'kglobalaccel' 'ki18n' 'kcmutils' 'qt6-base')
 makedepends=('cmake' 'extra-cmake-modules' 'ninja' 'vulkan-headers')
+provides=('oled-care')
+conflicts=('oled-care')
+replaces=('oled-care')
 source=()
 sha256sums=()
 

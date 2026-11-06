@@ -1,4 +1,4 @@
-# oled-care
+# kwin-effect-oled-care
 
 OLED burn-in protection for KDE Plasma 6 on Wayland, as a native KWin effect.
 
