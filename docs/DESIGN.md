@@ -83,4 +83,17 @@ reconfigure the effect (and would reset the idle timer).
 
 ## Measurements
 
-See the end of this file (filled in from `tools/measure-power.sh`).
+ASUS Vivobook S 14 (Radeon 860M), eDP-1 2880×1800@120, scale 2, on AC. `tools/ab-measure.sh`: effect off/on
+interleaved in 30 s slots so background activity hits both sides; value = mean `gpu_busy_percent`.
+
+| Scenario | Off | On |
+|---|---|---|
+| Idle desktop, shifted (offset ≠ 0) | 2.94 % | 4.07 % |
+| Windowed 30 fps video, default (shift paused by mpv's inhibitor) | 5.08 % | 5.20 % |
+| Windowed 30 fps video, shift forced on (`PauseShiftOnInhibit=false`) | 5.32 % | 7.30 % |
+| First build (global scanout block), idle with pointer movement | 2.08 % | 5.68 % (slots up to 11.4 %) |
+
+The idle cost comes from losing occlusion culling while shifted (a terminal repainting constantly was on screen).
+With the offset at 0, paused, or disabled, the effect does nothing per frame.
+
+Battery discharge (W) still to be measured on battery: `tools/ab-measure.sh 4 60 idle` while unplugged.
