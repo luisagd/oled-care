@@ -1,0 +1,33 @@
+# Default OLED Care settings. They live in ~/.config/kwinrc; these values are
+# the built-in defaults, so you only need to copy the keys you change.
+# Apply edits with: qdbus6 org.kde.KWin /Effects reconfigureEffect oledcare
+
+[Plugins]
+oledcareEnabled=true
+
+[Effect-oledcare]
+# Master switch (Meta+Ctrl+O / D-Bus toggle writes this).
+Active=true
+# Output to protect; empty = first built-in panel (eDP-1 on most laptops).
+OutputName=
+
+# Pixel shift: one physical pixel every ShiftInterval minutes, within +-ShiftRadius.
+ShiftEnabled=true
+ShiftInterval=3
+ShiftRadius=4
+
+# Dim Plasma panels on that output after the pointer has been away DimDelay seconds.
+DimEnabled=true
+DimDelay=30
+DimLevel=60
+# Brightness or Opacity
+DimMode=Brightness
+
+# Paint the output black after ScreensaverDelay seconds without input.
+ScreensaverEnabled=true
+ScreensaverDelay=120
+
+# Pausing.
+PauseOnFullscreen=true
+PauseShiftOnInhibit=true
+ScreensaverRespectsInhibit=true

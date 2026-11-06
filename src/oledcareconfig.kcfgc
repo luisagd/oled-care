@@ -1,0 +1,5 @@
+File=oledcareconfig.kcfg
+ClassName=OledCareConfig
+NameSpace=OledCare
+Singleton=true
+Mutators=true

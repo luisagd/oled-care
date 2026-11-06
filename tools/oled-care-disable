@@ -1,0 +1,31 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Emergency switch for the OLED Care KWin effect. Works from a TTY
+# (Ctrl+Alt+F3, log in as the same user) as well as from a terminal.
+#
+#   oled-care-disable          disable the effect and tell KWin to reload
+#   oled-care-disable --enable re-enable it
+set -u
+
+value=false
+[ "${1:-}" = "--enable" ] && value=true
+
+# From a TTY the session bus address is usually not set; find it.
+uid=$(id -u)
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "/run/user/$uid/bus" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus"
+fi
+
+kwriteconfig6 --file kwinrc --group Plugins --key oledcareEnabled "$value"
+
+qdbus=$(command -v qdbus6 || command -v qdbus || true)
+if [ -n "$qdbus" ]; then
+    if [ "$value" = false ]; then
+        "$qdbus" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect oledcare >/dev/null 2>&1
+    fi
+    "$qdbus" org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1 \
+        && echo "oledcareEnabled=$value; KWin reconfigured." \
+        || echo "oledcareEnabled=$value written; KWin not reachable, takes effect at next login."
+else
+    echo "oledcareEnabled=$value written; qdbus not found, takes effect at next login."
+fi

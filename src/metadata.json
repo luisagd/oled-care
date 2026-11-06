@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Luis Aguero"
+            }
+        ],
+        "Category": "Appearance",
+        "Description": "Reduces OLED burn-in: shifts the image by a few pixels, dims idle panels and blacks out the screen when idle",
+        "EnabledByDefault": false,
+        "Id": "oledcare",
+        "License": "MIT",
+        "Name": "OLED Care",
+        "Version": "0.1.0",
+        "Website": "https://github.com/luisagd/oled-care"
+    },
+    "X-KDE-ConfigModule": "kwin_oledcare_config"
+}

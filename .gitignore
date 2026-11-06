@@ -1,0 +1,4 @@
+.claude/
+build/
+*.pkg.tar.zst
+pkg/

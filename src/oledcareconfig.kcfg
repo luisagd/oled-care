@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+    <kcfgfile arg="true"/>
+    <group name="Effect-oledcare">
+        <!-- Master switch, toggled by the global shortcut and D-Bus. -->
+        <entry name="Active" type="Bool">
+            <default>true</default>
+        </entry>
+        <!-- Output to protect. Empty = first internal output (eDP/LVDS/DSI). -->
+        <entry name="OutputName" type="String">
+            <default></default>
+        </entry>
+
+        <entry name="ShiftEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="ShiftInterval" type="UInt">
+            <label>Minutes between one-pixel steps</label>
+            <default>3</default>
+            <min>1</min>
+            <max>120</max>
+        </entry>
+        <entry name="ShiftRadius" type="UInt">
+            <label>Maximum offset in physical pixels</label>
+            <default>4</default>
+            <min>1</min>
+            <max>16</max>
+        </entry>
+
+        <entry name="DimEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="DimDelay" type="UInt">
+            <label>Seconds the pointer must stay off the panel before it dims</label>
+            <default>30</default>
+            <min>2</min>
+            <max>3600</max>
+        </entry>
+        <entry name="DimLevel" type="UInt">
+            <label>Panel level when dimmed, in percent</label>
+            <default>60</default>
+            <min>10</min>
+            <max>100</max>
+        </entry>
+        <entry name="DimMode" type="Enum">
+            <choices>
+                <choice name="Brightness"/>
+                <choice name="Opacity"/>
+            </choices>
+            <default>Brightness</default>
+        </entry>
+
+        <entry name="ScreensaverEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="ScreensaverDelay" type="UInt">
+            <label>Seconds of inactivity before the OLED goes black</label>
+            <default>120</default>
+            <min>10</min>
+            <max>7200</max>
+        </entry>
+
+        <!-- Shift returns to 0 (direct scanout allowed) while a fullscreen window is on the OLED. -->
+        <entry name="PauseOnFullscreen" type="Bool">
+            <default>true</default>
+        </entry>
+        <!-- Shift stops advancing while a Wayland idle inhibitor (e.g. a video player) exists. -->
+        <entry name="PauseShiftOnInhibit" type="Bool">
+            <default>true</default>
+        </entry>
+        <!-- Screensaver honours PowerDevil / org.freedesktop.ScreenSaver inhibitions. -->
+        <entry name="ScreensaverRespectsInhibit" type="Bool">
+            <default>true</default>
+        </entry>
+    </group>
+</kcfg>

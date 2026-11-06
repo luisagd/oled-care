@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = kwin
+
+[Action]
+Description = OLED Care: KWin changed, the effect must be rebuilt (KWin will not load the old build)
+When = PostTransaction
+Exec = /usr/bin/printf "==> oled-care was built for a different KWin; rebuild it (makepkg -si or ./install.sh).\n"
