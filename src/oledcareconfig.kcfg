@@ -63,6 +63,16 @@
             <max>7200</max>
         </entry>
 
+        <!-- What to do while running on battery (UPower OnBattery). -->
+        <entry name="OnBattery" type="Enum">
+            <choices>
+                <choice name="PauseAll"/>
+                <choice name="PauseShift"/>
+                <choice name="NoChange"/>
+            </choices>
+            <default>PauseAll</default>
+        </entry>
+
         <!-- Shift returns to 0 (direct scanout allowed) while a fullscreen window is on the OLED. -->
         <entry name="PauseOnFullscreen" type="Bool">
             <default>true</default>

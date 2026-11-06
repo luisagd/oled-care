@@ -23,7 +23,7 @@ else
 fi
 
 if [ "${1:-}" = "--purge" ]; then
-    for key in Active OutputName ShiftEnabled ShiftInterval ShiftRadius DimEnabled DimDelay DimLevel \
+    for key in Active OutputName OnBattery ShiftEnabled ShiftInterval ShiftRadius DimEnabled DimDelay DimLevel \
         DimMode ScreensaverEnabled ScreensaverDelay PauseOnFullscreen PauseShiftOnInhibit \
         ScreensaverRespectsInhibit; do
         kwriteconfig6 --file kwinrc --group Effect-oledcare --key "$key" --delete

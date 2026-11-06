@@ -4,7 +4,7 @@
 pkgname=kwin-effect-oled-care
 _root="$(realpath "${startdir:-$PWD}/../..")"
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="OLED burn-in protection for KDE Plasma 6 on Wayland (KWin effect: pixel shift, panel dimming, idle black screen)"
 arch=('x86_64' 'aarch64')
 url="https://github.com/luisagd/oled-care"

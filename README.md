@@ -5,6 +5,7 @@ OLED burn-in protection for KDE Plasma 6 on Wayland, as a native KWin effect.
 - **Pixel shift**: moves the whole built-in display by one physical pixel every 3 min, within ±4 px. Integer translation, no scaling or blur; the vacated edge is black.
 - **Panel dimming**: Plasma panels on that display drop to 60 % brightness after the pointer has been away for 30 s; hover or opening any panel popup restores them instantly.
 - **Idle black screen**: after 2 min without input the display goes black until any input. Power management still turns the panel off on its own schedule.
+- **Battery**: by default everything pauses on battery and resumes when plugged in (UPower). Can be set to pause only the shift, or nothing.
 - **Pausing**: the shift returns to 0 (direct scanout stays available) while a fullscreen window is on the display or a video player inhibits idle; the black screen respects "block screen locking" and screensaver inhibitions. External monitors are not touched.
 
 Requires KWin 6.8. KWin only loads a plugin built for its exact version, so rebuild after each KWin update.

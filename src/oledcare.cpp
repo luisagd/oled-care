@@ -44,6 +44,8 @@ static const QString s_pdInterface = QStringLiteral("org.kde.Solid.PowerManageme
 // the battery applet's "block screen locking" map to.
 static constexpr uint s_pdChangeScreenSettings = 4;
 static constexpr int s_dimFadeMs = 1000;
+static const QString s_upService = QStringLiteral("org.freedesktop.UPower");
+static const QString s_upPath = QStringLiteral("/org/freedesktop/UPower");
 
 // Ping-pong walk over a snake path through the (2R+1)^2 grid of offsets, so
 // every step moves by exactly one pixel and the walk never jumps.
@@ -128,11 +130,16 @@ OledCareEffect::OledCareEffect()
     // friends). Async only: a blocking call from the compositor could deadlock.
     QDBusConnection::sessionBus().connect(s_pdService, s_pdPath, s_pdInterface, QStringLiteral("InhibitionsChanged"),
                                           this, SLOT(queryScreenInhibition()));
+    // AC / battery from UPower on the system bus; signal driven, no polling.
+    QDBusConnection::systemBus().connect(s_upService, s_upPath, QStringLiteral("org.freedesktop.DBus.Properties"),
+                                         QStringLiteral("PropertiesChanged"), this,
+                                         SLOT(onUPowerPropertiesChanged(QString, QVariantMap, QStringList)));
 
     QDBusConnection::sessionBus().registerObject(s_dbusPath, this, QDBusConnection::ExportScriptableSlots);
 
     reconfigure(ReconfigureAll);
     queryScreenInhibition();
+    queryOnBattery();
 }
 
 OledCareEffect::~OledCareEffect()
@@ -156,6 +163,7 @@ void OledCareEffect::reconfigure(ReconfigureFlags)
 {
     OledCareConfig::self()->read();
     m_active = OledCareConfig::active();
+    m_batteryMode = OledCareConfig::onBattery();
     m_outputName = OledCareConfig::outputName().trimmed();
     m_shiftEnabled = OledCareConfig::shiftEnabled();
     m_shiftIntervalMin = int(OledCareConfig::shiftInterval());
@@ -271,7 +279,7 @@ bool OledCareEffect::shiftPaused() const
 
 QPoint OledCareEffect::currentOffset() const
 {
-    if (!m_active || !m_shiftEnabled || !m_output || shiftPaused()) {
+    if (!shiftAllowed() || !m_shiftEnabled || !m_output || shiftPaused()) {
         return QPoint();
     }
     return offsetForStep(m_step, m_radius);
@@ -299,7 +307,7 @@ void OledCareEffect::onShiftTimer()
     const QPoint before = currentOffset();
     m_pausedInhibit = m_pauseShiftOnInhibit && hasWaylandIdleInhibitor();
     m_pausedFullscreen = m_pauseOnFullscreen && hasFullscreenOnOutput();
-    if (m_active && m_shiftEnabled && m_output && !shiftPaused()) {
+    if (shiftAllowed() && m_shiftEnabled && m_output && !shiftPaused()) {
         m_step = (m_step + 1) % cycleLength(m_radius);
         KConfigGroup state = stateGroup();
         state.writeEntry("Step", m_step);
@@ -538,7 +546,7 @@ void OledCareEffect::onMouseChanged(const QPointF &pos)
     }
     m_pointerOnPanel = onPanel;
 
-    const bool keepBright = !m_active || !m_dimEnabled || !m_output || m_pointerOnPanel || !m_popups.isEmpty();
+    const bool keepBright = !running() || !m_dimEnabled || !m_output || m_pointerOnPanel || !m_popups.isEmpty();
     if (keepBright) {
         m_dimTimer.stop();
         setDimTarget(false);
@@ -579,7 +587,7 @@ void OledCareEffect::repaintPanels()
 
 void OledCareEffect::onIdle()
 {
-    if (!m_active || !m_screensaverEnabled || !m_output) {
+    if (!running() || !m_screensaverEnabled || !m_output) {
         return;
     }
     if (m_screensaverRespectsInhibit && m_screenInhibited) {
@@ -625,6 +633,57 @@ void OledCareEffect::setBlackout(bool on)
         effects->addRepaint(m_output->geometry());
     } else {
         effects->addRepaintFull();
+    }
+}
+
+bool OledCareEffect::running() const
+{
+    return m_active && !(m_onBattery && m_batteryMode == OledCareConfig::EnumOnBattery::PauseAll);
+}
+
+bool OledCareEffect::shiftAllowed() const
+{
+    return running() && !(m_onBattery && m_batteryMode == OledCareConfig::EnumOnBattery::PauseShift);
+}
+
+void OledCareEffect::setOnBattery(bool onBattery)
+{
+    if (m_onBattery == onBattery) {
+        return;
+    }
+    qCDebug(OLEDCARE) << "on battery:" << onBattery;
+    m_onBattery = onBattery;
+    if (!running() && m_blackout) {
+        setBlackout(false);
+    }
+    // Re-evaluates offset, scanout guards and dimming; repaints if needed.
+    updateState();
+    effects->addRepaintFull();
+}
+
+void OledCareEffect::queryOnBattery()
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(s_upService, s_upPath, QStringLiteral("org.freedesktop.DBus.Properties"),
+                                                      QStringLiteral("Get"));
+    msg << s_upService << QStringLiteral("OnBattery");
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg, 5000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        QDBusPendingReply<QDBusVariant> reply = *w;
+        w->deleteLater();
+        // No UPower (desktop, container): behave as if on AC.
+        setOnBattery(reply.isValid() && reply.value().variant().toBool());
+    });
+}
+
+void OledCareEffect::onUPowerPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated)
+{
+    if (interface != s_upService) {
+        return;
+    }
+    if (auto it = changed.constFind(QStringLiteral("OnBattery")); it != changed.constEnd()) {
+        setOnBattery(it->toBool());
+    } else if (invalidated.contains(QLatin1String("OnBattery"))) {
+        queryOnBattery();
     }
 }
 
@@ -681,7 +740,7 @@ QString OledCareEffect::status() const
     return QStringLiteral(
                "enabled=%1 output=%2 offset=%3,%4 step=%5/%6 pausedFullscreen=%7 pausedInhibit=%8 "
                "screenInhibited=%9 panels=%10 popups=%11 pointerOnPanel=%12 dimmed=%13 blackout=%14 scanoutBlocked=%15 guardedWindows=%16")
-        .arg(m_active)
+        .arg(QStringLiteral("%1 onBattery=%2 running=%3").arg(m_active).arg(m_onBattery).arg(running()))
         .arg(m_output ? m_output->name() : QStringLiteral("none"))
         .arg(o.x())
         .arg(o.y())
@@ -706,7 +765,7 @@ void OledCareEffect::stepShift()
 
 void OledCareEffect::startScreensaver()
 {
-    if (m_active && m_output) {
+    if (running() && m_output) {
         setBlackout(true);
     }
 }

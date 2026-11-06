@@ -43,6 +43,8 @@
   - PowerDevil screen inhibitions only suppress the black screen, not the shift: the battery applet's manual
     "block sleep and screen locking" reports the same inhibition and would otherwise disable the shift for good.
   - No protected output (lid closed, external only): everything off. Only that output is shifted or blacked out.
+  - On battery (UPower `OnBattery`, read async and followed via `PropertiesChanged`, no polling): `OnBattery=PauseAll`
+    (default) suspends everything; `PauseShift` keeps dimming and the black screen, which lower OLED power; `NoChange`.
 - **Panel dimming** in `paintWindow` via `multiplyBrightness` (or opacity). Panels: dock windows of plasmashell.
   Restored instantly when the pointer is within the panel (2 px slack) or any plasmashell popup/menu/applet popup is
   open (Start menu, tray, calendar). Dimming fades in over 1 s. The brightness factor is applied in linear light, so
@@ -96,4 +98,6 @@ interleaved in 30 s slots so background activity hits both sides; value = mean `
 The idle cost comes from losing occlusion culling while shifted (a terminal repainting constantly was on screen).
 With the offset at 0, paused, or disabled, the effect does nothing per frame.
 
-Battery discharge (W) still to be measured on battery: `tools/ab-measure.sh 4 60 idle` while unplugged.
+With the default `OnBattery=PauseAll` the effect does nothing on battery, so it costs no battery at all; the
+figures above apply while plugged in. With `PauseShift`/`NoChange`, measure discharge unplugged with
+`tools/ab-measure.sh 4 60 idle`.

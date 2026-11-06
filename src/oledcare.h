@@ -72,12 +72,18 @@ public Q_SLOTS:
 private Q_SLOTS:
     // Connected by name to PowerDevil's InhibitionsChanged signal.
     void queryScreenInhibition();
+    // UPower org.freedesktop.DBus.Properties.PropertiesChanged on the system bus.
+    void onUPowerPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
 
 private:
     void updateOutput();
     void updateState();
     QPoint currentOffset() const;
     bool shiftPaused() const;
+    bool running() const; // enabled and not paused by battery
+    bool shiftAllowed() const; // running and shift not paused by battery
+    void setOnBattery(bool onBattery);
+    void queryOnBattery();
     bool hasFullscreenOnOutput() const;
     bool hasWaylandIdleInhibitor() const;
     void syncScanoutGuards();
@@ -114,6 +120,8 @@ private:
     bool m_pauseOnFullscreen = true;
     bool m_pauseShiftOnInhibit = true;
     bool m_screensaverRespectsInhibit = true;
+    int m_batteryMode = 0; // OledCareConfig::EnumOnBattery
+    bool m_onBattery = false;
 
     // output
     QPointer<KWin::LogicalOutput> m_output;

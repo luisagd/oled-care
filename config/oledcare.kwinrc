@@ -27,6 +27,10 @@ DimMode=Brightness
 ScreensaverEnabled=true
 ScreensaverDelay=120
 
+# On battery: PauseAll, PauseShift (keep dimming + black screen, which save
+# power) or NoChange. Detected from UPower; without UPower, assumes AC.
+OnBattery=PauseAll
+
 # Pausing.
 PauseOnFullscreen=true
 PauseShiftOnInhibit=true
