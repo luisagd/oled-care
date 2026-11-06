@@ -21,10 +21,26 @@ kwriteconfig6 --file "$cfg" --group Effect-oledcare --key OutputName WL-0
 kwriteconfig6 --file "$cfg" --group Effect-oledcare --key DimDelay 3
 kwriteconfig6 --file "$cfg" --group Effect-oledcare --key ScreensaverDelay 15
 
+# Lockscreen integration stays on (it provides org.freedesktop.ScreenSaver for
+# SimulateUserActivity) but never locks by itself.
+kwriteconfig6 --file "$state/config/kscreenlockerrc" --group Daemon --key Autolock false
+kwriteconfig6 --file "$state/config/kscreenlockerrc" --group Daemon --key LockOnResume false
+
 export XDG_CONFIG_HOME="$state/config"
 export QT_PLUGIN_PATH="$root/build/bin${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
 export QT_LOGGING_RULES="kwin_effect_oledcare.debug=true"
 
 echo "state dir: $state"
-exec dbus-run-session -- kwin_wayland --socket oledcare-test --width 1440 --height 900 --scale 2 \
-    --no-lockscreen "$root/tests/nested-session.sh"
+cleanup() {
+    # D-Bus-activated helpers (kded, kdeconnectd, portals, ...) outlive the
+    # nested session; stop everything that carries this state dir.
+    for pid in $(pgrep -u "$(id -u)"); do
+        if grep -qz "XDG_CONFIG_HOME=$state/config" "/proc/$pid/environ" 2>/dev/null; then
+            kill "$pid" 2>/dev/null || true
+        fi
+    done
+}
+trap cleanup EXIT INT TERM
+
+dbus-run-session -- kwin_wayland --socket oledcare-test --width 1440 --height 900 --scale 2 \
+    "$root/tests/nested-session.sh" || true
