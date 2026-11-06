@@ -11,7 +11,7 @@ Requires KWin 6.8. KWin only loads a plugin built for its exact version, so rebu
 
 ## Install
 
-Arch: `makepkg -si` in this directory, then enable *OLED Care* in System Settings → Desktop Effects.
+Arch: `cd packaging/arch && makepkg -si`, then enable *OLED Care* in System Settings → Desktop Effects.
 
 Other: `./install.sh` (builds, installs the plugin with sudo, enables it for your user). `./uninstall.sh [--purge]` removes it.
 
