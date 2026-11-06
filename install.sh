@@ -15,7 +15,8 @@ sudo cmake --install build
 
 if [ "${1:-}" != "--no-enable" ]; then
     kwriteconfig6 --file kwinrc --group Plugins --key oledcareEnabled true
-    qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1 || true
+    # Reconfigure alone does not pick up a newly installed effect; load it explicitly.
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect oledcare >/dev/null 2>&1 || true
     echo "OLED Care enabled. Settings: System Settings > Desktop Effects > OLED Care."
 fi
 echo "Emergency disable (works from a TTY): oled-care-disable"

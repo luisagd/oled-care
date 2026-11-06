@@ -12,11 +12,15 @@
 #include <core/renderviewport.h>
 #include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
+#include <scene/windowitem.h>
 #include <idledetector.h>
 #include <input.h>
 
 #include <KGlobalAccel>
 #include <KLocalizedString>
+#include <KSharedConfig>
+
+#include <QStandardPaths>
 
 #include <QAction>
 #include <QDBusConnection>
@@ -65,6 +69,16 @@ static QPoint offsetForStep(int step, int radius)
         col = w - 1 - col;
     }
     return QPoint(col - radius, row - radius);
+}
+
+// Walk position survives KWin restarts, so frequent logins do not keep
+// wearing the positions near the centre. Kept out of kwinrc on purpose: a
+// kwinrc write makes KWin reconfigure the effect.
+static KConfigGroup stateGroup()
+{
+    auto cfg = KSharedConfig::openConfig(QStringLiteral("oled-care-state"), KConfig::SimpleConfig,
+                                         QStandardPaths::GenericStateLocation);
+    return cfg->group(QStringLiteral("Shift"));
 }
 
 static int centerStep(int radius)
@@ -123,6 +137,7 @@ OledCareEffect::OledCareEffect()
 
 OledCareEffect::~OledCareEffect()
 {
+    m_scanoutGuards.clear();
     QDBusConnection::sessionBus().unregisterObject(s_dbusPath);
     if (m_cursorHidden) {
         effects->showCursor();
@@ -155,6 +170,12 @@ void OledCareEffect::reconfigure(ReconfigureFlags)
     m_pauseShiftOnInhibit = OledCareConfig::pauseShiftOnInhibit();
     m_screensaverRespectsInhibit = OledCareConfig::screensaverRespectsInhibit();
 
+    if (m_step < 0) {
+        const KConfigGroup state = stateGroup();
+        if (state.readEntry("Radius", -1) == m_radius) {
+            m_step = state.readEntry("Step", -1);
+        }
+    }
     if (m_step < 0 || m_step >= cycleLength(m_radius)) {
         m_step = centerStep(m_radius);
     }
@@ -263,6 +284,7 @@ void OledCareEffect::updateState()
     if (!m_pauseShiftOnInhibit) {
         m_pausedInhibit = false;
     }
+    syncScanoutGuards();
     if (currentOffset() != before && m_output) {
         effects->addRepaint(m_output->geometry());
     }
@@ -279,7 +301,12 @@ void OledCareEffect::onShiftTimer()
     m_pausedFullscreen = m_pauseOnFullscreen && hasFullscreenOnOutput();
     if (m_active && m_shiftEnabled && m_output && !shiftPaused()) {
         m_step = (m_step + 1) % cycleLength(m_radius);
+        KConfigGroup state = stateGroup();
+        state.writeEntry("Step", m_step);
+        state.writeEntry("Radius", m_radius);
+        state.sync();
     }
+    syncScanoutGuards();
     if (currentOffset() != before && m_output) {
         effects->addRepaint(m_output->geometry());
     }
@@ -305,6 +332,7 @@ void OledCareEffect::prePaintScreen(ScreenPrePaintData &data)
             // vacated edge is cleared and no stale content survives.
             data.paint |= Region(m_output->geometry());
             m_appliedOffset = offset;
+            syncScanoutGuards();
         }
         m_shiftThisFrame = !offset.isNull() && !m_blackout;
     } else {
@@ -401,9 +429,33 @@ bool OledCareEffect::isActive() const
 
 bool OledCareEffect::blocksDirectScanout() const
 {
-    // Direct scanout / overlay planes would bypass the shift. When paused the
-    // offset is zero and scanout stays available.
-    return m_blackout || !currentOffset().isNull() || !m_appliedOffset.isNull();
+    // Only the black screen blocks scanout globally (a scanned-out fullscreen
+    // window would bypass it). While shifting, the windows on the protected
+    // output are kept off planes individually (see syncScanoutGuards), so the
+    // cursor keeps its hardware plane and other outputs keep direct scanout.
+    return m_blackout;
+}
+
+void OledCareEffect::syncScanoutGuards()
+{
+    if (!m_output || currentOffset().isNull()) {
+        m_scanoutGuards.clear();
+        return;
+    }
+    const Rect og = m_output->geometry();
+    const auto windows = effects->stackingOrder();
+    for (EffectWindow *w : windows) {
+        const RectF g = w->frameGeometry();
+        const bool onOutput = !w->isDeleted() && g.x() < og.x() + og.width() && g.x() + g.width() > og.x()
+            && g.y() < og.y() + og.height() && g.y() + g.height() > og.y();
+        if (onOutput) {
+            // An item with effects is never put on an overlay/underlay plane
+            // or scanned out directly, so it is always composited (and shifted).
+            m_scanoutGuards.try_emplace(w, w->windowItem());
+        } else {
+            m_scanoutGuards.erase(w);
+        }
+    }
 }
 
 int OledCareEffect::requestedEffectChainPosition() const
@@ -445,13 +497,21 @@ void OledCareEffect::trackWindow(EffectWindow *w)
     connect(w, &EffectWindow::windowFullScreenChanged, this, &OledCareEffect::updateState, Qt::UniqueConnection);
     connect(w, &EffectWindow::minimizedChanged, this, &OledCareEffect::updateState, Qt::UniqueConnection);
     connect(w, &EffectWindow::windowDesktopsChanged, this, &OledCareEffect::updateState, Qt::UniqueConnection);
+    connect(w, &EffectWindow::windowFrameGeometryChanged, this, [this]() {
+        if (!m_scanoutGuards.empty() || !currentOffset().isNull()) {
+            syncScanoutGuards();
+        }
+    }, Qt::UniqueConnection);
     if (w->isFullScreen() || !m_popups.isEmpty()) {
         updateState();
     }
+    syncScanoutGuards();
 }
 
 void OledCareEffect::untrackWindow(EffectWindow *w)
 {
+    // Must drop the guard before the window item goes away.
+    m_scanoutGuards.erase(w);
     const bool wasPopup = m_popups.remove(w);
     m_panels.remove(w);
     if (wasPopup || w->isFullScreen()) {
@@ -615,7 +675,7 @@ QString OledCareEffect::status() const
     const QPoint o = currentOffset();
     return QStringLiteral(
                "enabled=%1 output=%2 offset=%3,%4 step=%5/%6 pausedFullscreen=%7 pausedInhibit=%8 "
-               "screenInhibited=%9 panels=%10 popups=%11 pointerOnPanel=%12 dimmed=%13 blackout=%14 scanoutBlocked=%15")
+               "screenInhibited=%9 panels=%10 popups=%11 pointerOnPanel=%12 dimmed=%13 blackout=%14 scanoutBlocked=%15 guardedWindows=%16")
         .arg(m_active)
         .arg(m_output ? m_output->name() : QStringLiteral("none"))
         .arg(o.x())
@@ -630,7 +690,8 @@ QString OledCareEffect::status() const
         .arg(m_pointerOnPanel)
         .arg(m_dimProgress, 0, 'f', 2)
         .arg(m_blackout)
-        .arg(blocksDirectScanout());
+        .arg(blocksDirectScanout())
+        .arg(m_scanoutGuards.size());
 }
 
 void OledCareEffect::stepShift()

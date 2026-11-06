@@ -1,45 +1,53 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Measure the pixel offset between two screenshots of the same, static screen.
+"""Measure the pixel offset between two screenshots of the same screen.
 
-    tools/shift-measure.py before.png after.png [max]
+    tools/shift-measure.py before.png after.png [--max N] [--crop X,Y,W,H]
 
 Prints the (dx, dy) that best maps `before` onto `after`, i.e. how far the
 image moved, plus the residual difference (0 means a pixel-exact match).
-Requires Pillow.
+Use --crop to compare only a static region (e.g. the taskbar) when the rest
+of the screen changed between the shots. Requires Pillow.
 """
+import argparse
 import sys
 
 from PIL import Image, ImageChops, ImageStat
 
 
-def residual(a, b, dx, dy, m):
-    w, h = a.size
-    # Region of `after` that, moved back by (dx, dy), stays inside `before`.
-    box_b = (m + dx, m + dy, w - m + dx, h - m + dy)
-    box_a = (m, m, w - m, h - m)
-    diff = ImageChops.difference(a.crop(box_a), b.crop(box_b))
-    return sum(ImageStat.Stat(diff).mean)
-
-
 def main():
-    if len(sys.argv) < 3:
-        print(__doc__)
-        return 2
-    a = Image.open(sys.argv[1]).convert("L")
-    b = Image.open(sys.argv[2]).convert("L")
+    p = argparse.ArgumentParser()
+    p.add_argument("before")
+    p.add_argument("after")
+    p.add_argument("--max", type=int, default=8, help="largest offset to try")
+    p.add_argument("--crop", help="X,Y,W,H region of `before` to match")
+    args = p.parse_args()
+
+    a = Image.open(args.before).convert("L")
+    b = Image.open(args.after).convert("L")
     if a.size != b.size:
         print(f"size mismatch {a.size} vs {b.size}")
         return 1
-    m = int(sys.argv[3]) if len(sys.argv) > 3 else 8
+    m = args.max
+    w, h = a.size
+    if args.crop:
+        x, y, cw, ch = (int(v) for v in args.crop.split(","))
+    else:
+        x, y, cw, ch = 0, 0, w, h
+    # Keep the reference box far enough from the borders for every candidate.
+    x0, y0 = max(x, m), max(y, m)
+    x1, y1 = min(x + cw, w - m), min(y + ch, h - m)
+    ref = a.crop((x0, y0, x1, y1))
+
     best = None
     for dy in range(-m, m + 1):
         for dx in range(-m, m + 1):
-            r = residual(a, b, dx, dy, m)
+            cand = b.crop((x0 + dx, y0 + dy, x1 + dx, y1 + dy))
+            r = sum(ImageStat.Stat(ImageChops.difference(ref, cand)).mean)
             if best is None or r < best[0]:
                 best = (r, dx, dy)
     r, dx, dy = best
-    print(f"offset dx={dx} dy={dy} residual={r:.4f} size={a.size[0]}x{a.size[1]}")
+    print(f"offset dx={dx} dy={dy} residual={r:.4f} region={x0},{y0},{x1 - x0}x{y1 - y0}")
     return 0
 
 

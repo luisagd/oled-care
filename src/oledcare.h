@@ -4,6 +4,7 @@
 #pragma once
 
 #include <effect/effect.h>
+#include <scene/item.h>
 
 #include <QElapsedTimer>
 #include <QPoint>
@@ -12,6 +13,7 @@
 #include <QTimer>
 
 #include <memory>
+#include <unordered_map>
 
 class QAction;
 
@@ -67,6 +69,10 @@ public Q_SLOTS:
     Q_SCRIPTABLE void stepShift();
     Q_SCRIPTABLE void startScreensaver();
 
+private Q_SLOTS:
+    // Connected by name to PowerDevil's InhibitionsChanged signal.
+    void queryScreenInhibition();
+
 private:
     void updateOutput();
     void updateState();
@@ -74,6 +80,7 @@ private:
     bool shiftPaused() const;
     bool hasFullscreenOnOutput() const;
     bool hasWaylandIdleInhibitor() const;
+    void syncScanoutGuards();
 
     void onShiftTimer();
 
@@ -89,7 +96,6 @@ private:
     void onIdle();
     void onResumed();
     void setBlackout(bool on);
-    void queryScreenInhibition();
     void recreateIdleDetector();
 
     // configuration
@@ -118,6 +124,8 @@ private:
     bool m_shiftThisFrame = false;
     bool m_pausedFullscreen = false;
     bool m_pausedInhibit = false;
+    // Windows on the protected output kept off hardware planes while shifted.
+    std::unordered_map<KWin::EffectWindow *, KWin::ItemEffect> m_scanoutGuards;
 
     // dimming
     QSet<KWin::EffectWindow *> m_panels;

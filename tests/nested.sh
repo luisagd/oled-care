@@ -27,6 +27,7 @@ kwriteconfig6 --file "$state/config/kscreenlockerrc" --group Daemon --key Autolo
 kwriteconfig6 --file "$state/config/kscreenlockerrc" --group Daemon --key LockOnResume false
 
 export XDG_CONFIG_HOME="$state/config"
+export XDG_STATE_HOME="$state/state"
 export QT_PLUGIN_PATH="$root/build/bin${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
 export QT_LOGGING_RULES="kwin_effect_oledcare.debug=true"
 
