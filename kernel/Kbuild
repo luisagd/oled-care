@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-2.0
+obj-m := oled_shift.o
+oled_shift-y := shim.o core.o
+ccflags-y := -Dpr_fmt\(fmt\)=\"oled_shift:\ \"fmt
+
+# The same protections the kernel gives its own Rust code (arch/x86/Makefile), on any recent stable rustc.
+# It does not use the kernel crate, so it needs no matching compiler version and no CONFIG_RUST.
+core-flags := --crate-name oled_shift_core --edition 2024 --crate-type lib --target x86_64-unknown-none \
+	-Copt-level=2 -Cpanic=abort -Cdebuginfo=0 -Ccodegen-units=1 -Coverflow-checks=n \
+	-Crelocation-model=static -Ccode-model=kernel -Cno-redzone=y -Cforce-frame-pointers=y -Cjump-tables=n
+core-flags-$(CONFIG_X86_KERNEL_IBT) += -Zcf-protection=branch
+core-flags-$(CONFIG_MITIGATION_RETHUNK) += -Zfunction-return=thunk-extern
+core-flags-$(CONFIG_CALL_PADDING) += \
+	-Zpatchable-function-entry=$(CONFIG_FUNCTION_PADDING_BYTES),$(CONFIG_FUNCTION_PADDING_BYTES)
+
+quiet_cmd_core = RUSTC   $@
+      cmd_core = RUSTC_BOOTSTRAP=1 $(RUSTC) $(core-flags) $(core-flags-y) --emit=obj=$@ $< && \
+	bash $(src)/check-core.sh $@
+
+quiet_cmd_shipped_core = SHIPPED $@
+      cmd_shipped_core = cp $< $@
+
+targets += core.o
+# The package ships core.o prebuilt, because DKMS runs as root and may have no Rust toolchain.
+ifneq ($(wildcard $(src)/core.o_shipped),)
+$(obj)/core.o: $(src)/core.o_shipped FORCE
+	$(call if_changed,shipped_core)
+else
+$(obj)/core.o: $(src)/core/src/lib.rs $(src)/check-core.sh FORCE
+	$(call if_changed,core)
+endif

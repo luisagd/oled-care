@@ -1,0 +1,46 @@
+# Maintainer: Luis Aguero
+# Build from a checkout of this repository: cd packaging/oled-shift-dkms && makepkg -si
+pkgname=oled-shift-dkms
+_root="$(realpath "${startdir:-$PWD}/../..")"
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Pixel shift for built-in OLED screens on amdgpu (kernel module and service)"
+arch=('x86_64')
+url="https://github.com/luisagd/oled-care"
+license=('GPL-2.0-only')
+depends=('dkms' 'pahole' 'binutils' 'zstd' 'gcc-libs')
+makedepends=('rustup' 'linux-headers')
+options=('!debug' '!lto')
+source=()
+sha256sums=()
+
+prepare() {
+    rm -rf kernel shiftd
+    cp -r "$_root/kernel" "$_root/shiftd" .
+    rm -rf shiftd/target
+    export RUSTUP_TOOLCHAIN=stable
+    rustup target add x86_64-unknown-none
+    cargo fetch --locked --manifest-path shiftd/Cargo.toml
+}
+
+build() {
+    export RUSTUP_TOOLCHAIN=stable
+    # DKMS builds as root, usually without a Rust toolchain, so the Rust object ships prebuilt.
+    # It uses nothing from the kernel, so one build fits every kernel version.
+    make -C kernel clean shipped KERNEL="$(basename "$(dirname "$(readlink -f /usr/src/linux)")")"
+    cargo build --release --frozen --manifest-path shiftd/Cargo.toml --target-dir target
+}
+
+check() {
+    export RUSTUP_TOOLCHAIN=stable
+    cargo test --frozen --manifest-path kernel/core/Cargo.toml --target-dir target
+    cargo test --frozen --manifest-path shiftd/Cargo.toml --target-dir target
+}
+
+package() {
+    install -Dm644 -t "$pkgdir/usr/src/oled-shift-$pkgver" \
+        kernel/{Kbuild,Makefile,dkms.conf,shim.c,core.o_shipped,check-driver.sh,check-core.sh}
+    install -Dm644 -t "$pkgdir/usr/src/oled-shift-$pkgver/core/src" kernel/core/src/lib.rs
+    install -Dm755 target/release/oled-shiftd "$pkgdir/usr/bin/oled-shiftd"
+    install -Dm644 shiftd/oled-shift.service "$pkgdir/usr/lib/systemd/system/oled-shift.service"
+}

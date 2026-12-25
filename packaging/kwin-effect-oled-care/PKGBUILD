@@ -1,5 +1,5 @@
 # Maintainer: Luis Aguero
-# Build from a checkout of this repository: cd packaging/arch && makepkg -si
+# Build from a checkout of this repository: cd packaging/kwin-effect-oled-care && makepkg -si
 # Rebuild after every KWin update; KWin refuses plugins built for another version.
 pkgname=kwin-effect-oled-care
 _root="$(realpath "${startdir:-$PWD}/../..")"
@@ -27,6 +27,6 @@ build() {
 package() {
     DESTDIR="$pkgdir" cmake --install build
     install -Dm644 "$_root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-    install -Dm644 "$_root/packaging/oled-care-kwin-upgrade.hook" \
+    install -Dm644 "$_root/packaging/kwin-effect-oled-care/oled-care-kwin-upgrade.hook" \
         "$pkgdir/usr/share/libalpm/hooks/oled-care-kwin-upgrade.hook"
 }

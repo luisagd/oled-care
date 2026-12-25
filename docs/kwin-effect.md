@@ -1,4 +1,4 @@
-# Design notes
+# KWin effect: design notes
 
 ## Research (KWin 6.8.1, effect API 0.237)
 

@@ -2,5 +2,5 @@
 build/
 *.pkg.tar.zst
 pkg/
-packaging/arch/src/
-packaging/arch/pkg/
+packaging/*/src/
+/references/

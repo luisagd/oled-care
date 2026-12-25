@@ -1,0 +1,7 @@
+# For `cargo test` and `cargo clippy`. The module itself is built by ../Kbuild.
+[package]
+name = "oled-shift-core"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only"
+publish = false
